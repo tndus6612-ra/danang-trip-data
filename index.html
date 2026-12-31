@@ -785,13 +785,15 @@ function placeQuery(name,d){const p=firstPlace(name);return LODGING.name&&p.incl
 function mapLinkFor(name,d){
   return "https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(placeQuery(name,d));
 }
+/* 숙소가 아직 정해지지 않았으면 '숙소' 일정은 지도에서 찾을 장소가 없음 */
+function noPlace(s){return !LODGING.address&&/숙소|체크인|체크아웃/.test(s.name);}
 /* ---- 이 날 경로를 지도에 한 번에 ---- */
 function routeInfo(d){
   const qs=[];
   const push=q=>{if(q&&qs[qs.length-1]!==q) qs.push(q);};
   if(d>=2&&d<=3) push(LODGING.address);
   (state.itinerary[String(d)]||[]).forEach(s=>{
-    if(stopType(s)==="move"||isUndecided(s)||/출국|입국|수하물/.test(s.name)) return;
+    if(stopType(s)==="move"||isUndecided(s)||noPlace(s)||/출국|입국|수하물/.test(s.name)) return;
     push(placeQuery(s.name,d));
   });
   if(qs.length<2) return null;
@@ -878,7 +880,7 @@ function renderTimeline(){
         ${isCandidate(s)?'<span class="badge b-cand">🔹 후보 (변경 가능)</span>':""}
         ${isResv(s)?'<span class="badge b-resv">🔖 예약 필요</span>':""}
         ${s.by?`<p class="by">✏️ ${esc(s.by)} · ${fmtAt(s.at)}</p>`:""}
-        <a class="map-link" href="${mapLinkFor(s.name,currentDay)}" target="_blank" rel="noopener">📍 지도에서 보기</a>
+        ${noPlace(s)?"":`<a class="map-link" href="${mapLinkFor(s.name,currentDay)}" target="_blank" rel="noopener">📍 지도에서 보기</a>`}
       </div>`;
     }
     el.appendChild(stop);
