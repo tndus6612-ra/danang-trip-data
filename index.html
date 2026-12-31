@@ -253,7 +253,7 @@ nav.tabs button{min-height:42px;font-size:15px}
 :root:not([data-theme="light"]) .toast{background:#2E3B5C}
 :root:not([data-theme="light"]) .stop.s-now .content{box-shadow:0 0 0 2.5px var(--red),0 4px 14px rgba(217,69,59,.35)}
 }
-  #newMemoText{width:100%;box-sizing:border-box;font:inherit;padding:10px;border:1px solid rgba(128,128,128,.35);border-radius:10px;background:transparent;color:inherit;resize:vertical;margin-bottom:8px}
+  #newMemoText,.memo-input{width:100%;box-sizing:border-box;font:inherit;padding:10px;border:1px solid rgba(128,128,128,.35);border-radius:10px;background:transparent;color:inherit;resize:vertical;margin-bottom:8px}
   #memoList .ct{white-space:pre-wrap;word-break:break-word}
   .tabs button{white-space:nowrap;padding-left:2px;padding-right:2px}
   @media (max-width:340px){.tabs button{font-size:12px}}
@@ -547,7 +547,7 @@ async function initStorage(){
     tick++;
     // 토큰이 없으면 GitHub 읽기 한도(시간당 60회)에 걸리기 쉬워서 약 2분 15초마다만 확인
     if(!cfg.token&&tick%3!==0) return;
-    if(document.hidden||saving||userIsTyping()||editingStopId!==null||editingExpenseId!==null||!repoOk()) return;
+    if(document.hidden||saving||userIsTyping()||editingStopId!==null||editingExpenseId!==null||editingMemoId!==null||!repoOk()) return;
     const before=remoteSha;
     try{await pull();if(remoteSha!==before){renderAll();}}catch(e){}
   },45000);
@@ -1236,11 +1236,21 @@ let toastTimer;
 function showToast(m){const t=document.getElementById("toast");t.textContent=m;t.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove("show"),2200);}
 
 /* ============ 메모 ============ */
+let editingMemoId=null;
+function startMemoEdit(id){editingMemoId=id;renderMemo();}
+function cancelMemoEdit(){editingMemoId=null;renderMemo();}
+async function saveMemo(id){
+  const text=document.getElementById("editMemoText").value.trim();
+  if(!text){showToast("메모를 적어주세요");return;}
+  const ok=await update(s=>{const m=(s.memos||[]).find(x=>x.id===id);if(m){m.text=text;stamp(m);}},()=>{editingMemoId=null;renderMemo();});
+  if(ok) showToast("메모를 고쳤어요");
+}
 function renderMemo(){
   const el=document.getElementById("memoList");if(!el) return;
   const list=[...(state.memos||[])].sort((a,b)=>b.id-a.id);
-  el.innerHTML=list.length?list.map(m=>`<div class="check-item">
+  el.innerHTML=list.length?list.map(m=>m.id===editingMemoId?`<div style="padding:10px 0"><textarea id="editMemoText" class="memo-input" rows="4">${esc(m.text)}</textarea><div class="btn-row"><button class="save-btn" onclick="saveMemo(${Number(m.id)})">저장</button><button class="cancel-btn" onclick="cancelMemoEdit()">취소</button></div></div>`:`<div class="check-item">
     <span class="ct">${esc(m.text)}<small class="who"> · ${m.by?esc(m.by)+" · ":""}${fmtAt(m.at)}</small></span>
+    <button class="cdel" onclick="startMemoEdit(${Number(m.id)})" title="수정">✎</button>
     <button class="cdel" onclick="deleteMemo(${Number(m.id)})" title="삭제">✕</button></div>`).join(""):'<div class="empty-state" style="padding:16px 0">아직 메모가 없어요 📝</div>';
   renderTrash();
 }
